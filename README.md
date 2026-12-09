@@ -1,93 +1,140 @@
-# TerraPod - Precision Agriculture AI Dashboard
+# 🌾 TerraPod — Precision Agriculture AI Dashboard
 
+**TerraPod** is a full-stack IoT and AI-powered precision agriculture monitoring dashboard developed by **Makers USM (Universiti Sains Malaysia)**. It streams real-time soil telemetry from an **ESP32 NodeMCU-32S** sensor node—measuring **Nitrogen (N)**, **Phosphorous (P)**, **Potassium (K)**, **Soil Temperature**, and **Water Level**—into a web dashboard with visual analytics, an 8-zone farm plot map, target crop baselines, CSV/Google Sheets logging, and **Groq LLM** agronomic crop recommendations.
 
+---
 
-## Getting started
+## ✨ Key Dashboard Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **📡 Live Telemetry Mode**
+  - Real-time summary cards with dynamic threshold progress bars for **N, P, K (mg/kg)**, **Soil Temperature (°C)**, and **Water Level (%)**.
+  - Live **ESP32 Sensor Readings** table (including raw ADC water values) that auto-refreshes every **3 seconds**.
+  - Connection status indicator (`ESP32 Hardware Connected`, `ESP32 Standby Mode`, or `Connection Error`).
+- **📈 Analytics & Trends Mode**
+  - Five dedicated real-time **Chart.js** line charts (N, P, K, Soil Temperature, Water Level) auto-updating every 3 seconds.
+  - Dashed amber **Soil Target Baseline** overlay synced with the selected target crop profile.
+- **🗺️ 8-Zone Field Management Plot Map**
+  - Interactive 8-plot agricultural map (**P1: Corn**, **P2: Strawberry**, **P3: Rambutan**, **P4: Tomato**, **P5: Chili**, **P6: Mango**, **P7: Banana**, **P8: Paddy**) with aerial field imagery and localized per-zone NPK, temperature, and water level readings.
+- **🎛️ Custom Sensor Input Mode**
+  - Manually input custom NPK, soil temperature, and water level values to run on-demand AI crop recommendations without hardware connected.
+- **🤖 AI Crop Recommendation Engine**
+  - Integrates with the **Groq API** (`app.py`) to analyze live or custom telemetry and output a recommended crop, confidence level, and detailed agronomic reasoning, complete with a one-click **Reset** button.
+- **🌱 Soil Target Profile & Plant/Crop Description**
+  - Built-in optimal nutrient and climate profiles for **9 crops**: Durian, Cempedak, Banana, Paddy (Rice), Mango, Chili, Black Pepper, Tomato, and Coffee.
+  - Dynamically updates the right-sidebar **Plant / Crop Description** card with custom SVG illustrations, botanical details, and optimal target pills.
+- **🌐 Bilingual Support (EN / MY)**
+  - Instant switching between **English (EN)** and **Bahasa Melayu (MY)** across the entire UI and AI recommendation responses.
+- **📥 CSV Export & Google Sheets Cloud Sync**
+  - Download recorded telemetry directly as an Excel-compatible CSV (`terrapod_sensor_telemetry.csv`).
+  - Supports automated Google Sheets logging via a Google Apps Script Web App.
+- **🔌 Dual ESP32 Data Ingestion (Wi-Fi + USB Auto-Sync)**
+  - Receives live JSON packets over Wi-Fi via `POST /api/device/ingest` **and** includes a built-in background USB serial reader in `app.py` (plus standalone `serial_bridge.py`) to stream directly over USB (`COM4`) when connected to a PC.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
 
-## Add your files
+## 🛠️ Tech Stack
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Python, Flask, Groq Python SDK, `python-dotenv`, `requests`, `pyserial` |
+| **Frontend** | HTML5, CSS3 (Glassmorphism dark UI), Vanilla JavaScript, Chart.js, Font Awesome |
+| **Firmware / IoT** | ESP32 NodeMCU-32S (Arduino C++), RS485 Modbus RTU (UART2), OneWire (DS18B20), I2C OLED (SSD1306/SH1106), DHT11/DHT22 |
+| **Cloud & AI** | Groq LLM API, Google Apps Script / Google Sheets |
 
+---
+
+## ⚡ Hardware & ESP32 Pinout
+
+Firmware source: [`terrapod_esp32_firmware/terrapod_esp32_firmware.ino`](terrapod_esp32_firmware/terrapod_esp32_firmware.ino)  
+Board: **ESP32 NodeMCU-32S (38-pin)** (`ESP32 Dev Module` in Arduino IDE)
+
+| Component | Protocol / Signal | ESP32 GPIO | Notes |
+| :--- | :--- | :--- | :--- |
+| **RS485 Soil NPK Probe** | UART2 / Modbus RTU (4800 baud) | `GPIO 16` (RX), `GPIO 17` (TX) | Requires external 5V–12V supply + common GND; optional `PIN_NPK_DE_RE` for manual MAX485 |
+| **DS18B20 Soil Temp** | OneWire Digital | `GPIO 4` | Requires 4.7kΩ pull-up resistor to 3.3V |
+| **Water Level Sensor** | Analog (ADC1) | `GPIO 34` | Safe alongside Wi-Fi; power with 3.3V |
+| **DHT11 / DHT22 Air Sensor** | Single-Wire Digital | `GPIO 14` | Requires 4.7kΩ–10kΩ pull-up resistor to 3.3V (ESP32-native microsecond reader) |
+| **128×64 OLED Display** | I2C (`0x3C`) | `GPIO 5` (SDA), `GPIO 18` (SCL) | SSD1306 (or set `OLED_IS_SH1106 true` for SH1106) |
+| **Water Pump Relay** | Digital Output | `GPIO 13` | Active-LOW (`RELAY_ACTIVE_LOW true`) |
+
+---
+
+## 📁 Project Structure
+
+```text
+.
+├── app.py                              # Flask web server, Groq AI endpoint, API routes & USB auto-sync
+├── serial_bridge.py                    # Standalone USB Serial-to-Flask bridge script
+├── requirements.txt                    # Python dependencies
+├── .env.example                        # Environment variable template
+├── crop_recommendation.ipynb           # Exploratory ML/AI notebook
+├── templates/
+│   └── index.html                      # Main 3-column dashboard template
+├── static/
+│   ├── css/style.css                   # Dashboard styling (glassmorphism dark theme)
+│   ├── js/dashboard.js                 # Live polling, Chart.js, Plot Map, i18n & AI integration
+│   └── img/
+│       ├── usm_logo.png                # USM APEX branding logo
+│       ├── crops/                      # Custom SVG illustrations for 9 crop profiles
+│       └── plots/                      # Aerial crop visuals for the 8-Zone Plot Map
+└── terrapod_esp32_firmware/
+    └── terrapod_esp32_firmware.ino     # All-in-one ESP32 sensor + OLED + Wi-Fi + cloud firmware
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/MrHafiz/terrapod-precision-agriculture-ai-dashboard.git
-git branch -M main
-git push -uf origin main
+
+---
+
+## 🚀 Getting Started
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/MrHafizWilliams/TerraPod-Precision-Agriculture-AI-Dashboard.git
+cd TerraPod-Precision-Agriculture-AI-Dashboard
 ```
 
-## Integrate with your tools
+### 2. Set Up Python Environment & Install Dependencies
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install pyserial
+```
 
-* [Set up project integrations](https://gitlab.com/MrHafiz/terrapod-precision-agriculture-ai-dashboard/-/settings/integrations)
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your credentials:
+```env
+GROQ_API_KEY=your_groq_api_key_here
+GOOGLE_APPS_SCRIPT_URL=your_google_apps_script_web_app_url
+PORT=5000
+```
 
-## Collaborate with your team
+### 4. Run the Dashboard
+```powershell
+python app.py
+```
+Open your browser and go to: **`http://127.0.0.1:5000`**
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### 5. Connect the ESP32
+1. Open `terrapod_esp32_firmware/terrapod_esp32_firmware.ino` in Arduino IDE.
+2. Install required libraries via Library Manager: `OneWire`, `DallasTemperature`, `Adafruit GFX Library`, `Adafruit SSD1306`, `DHT sensor library`, `Adafruit Unified Sensor`.
+3. Update `WIFI_SSID`, `WIFI_PASSWORD`, and `CLOUD_ENDPOINT_URL` (your PC's LAN IP) if streaming over Wi-Fi, then upload to the ESP32.
+4. **USB Auto-Sync:** Simply leave the ESP32 plugged into USB (`COM4`) and close the Arduino Serial Monitor — `app.py` automatically detects and streams live readings to the dashboard. Alternatively, run `python serial_bridge.py COM4` separately.
 
-## Test and Deploy
+---
 
-Use the built-in continuous integration in GitLab.
+## 🔌 API Endpoints
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Renders the TerraPod web dashboard |
+| `GET` | `/api/data` | Returns the latest sensor reading and recent 20-record history |
+| `GET` / `POST` | `/api/device/ingest` | Health check (`GET`) or ingests live ESP32 JSON telemetry (`POST`) |
+| `POST` | `/api/recommend` | Runs Groq LLM agronomic analysis on live or custom sensor records |
+| `GET` | `/api/export-csv` | Downloads recorded telemetry as `terrapod_sensor_telemetry.csv` |
 
-***
+---
 
-# Editing this README
+## 👥 Research Team (Makers USM)
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- **Project Leader:** Dr. Azman
+- **Dashboard (UI/UX) Developer:** Muhammad Zulhafiz Zulhisham
+- **AI Engineer:** Zameer Ahmad
