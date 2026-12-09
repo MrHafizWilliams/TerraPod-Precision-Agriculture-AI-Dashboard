@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌾 TerraPod - Precision Agriculture AI Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js for Telemetry Trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="brand-section">
+                <img src="{{ url_for('static', filename='img/usm_logo.png') }}" alt="USM Logo" class="usm-header-logo">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-wheat-awn"></i>
+                </div>
+                <div>
+                    <h1 data-i18n="brand_title">TerraPod</h1>
+                    <p class="subtitle" data-i18n="brand_subtitle">Precision Agriculture AI Dashboard</p>
+                    <p class="creator-tag" data-i18n="brand_creator">Created by Makers USM</p>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <!-- Mode Switcher Tabs -->
+                <div class="mode-tabs">
+                    <button class="tab-btn active" id="tab-sheet-mode" data-mode="sheet">
+                        <i class="fa-solid fa-microchip"></i> <span data-i18n="tab_live">Live Telemetry</span>
+                    </button>
+                    <button class="tab-btn" id="tab-charts-mode" data-mode="charts">
+                        <i class="fa-solid fa-chart-line"></i> <span data-i18n="tab_charts">Analytics & Trends</span>
+                    </button>
+                    <button class="tab-btn" id="tab-plotmap-mode" data-mode="plotmap">
+                        <i class="fa-solid fa-map-location-dot"></i> <span data-i18n="tab_plotmap">Plot Map</span>
+                    </button>
+                    <button class="tab-btn" id="tab-custom-mode" data-mode="custom">
+                        <i class="fa-solid fa-sliders"></i> <span data-i18n="tab_custom">Custom Input</span>
+                    </button>
+                </div>
+
+                <!-- Language Switcher -->
+                <div class="lang-switcher">
+                    <i class="fa-solid fa-globe"></i>
+                    <select id="lang-select" class="lang-dropdown">
+                        <option value="en">English (EN)</option>
+                        <option value="ms">Bahasa Melayu (MY)</option>
+                    </select>
+                </div>
+
+                <div class="status-pill" id="sheet-status">
+                    <span class="status-dot pulse"></span>
+                    <span class="status-text" data-i18n="status_connecting">Connecting to ESP32 Hardware...</span>
+                </div>
+                
+                <button id="btn-export-csv" class="btn btn-secondary">
+                    <i class="fa-solid fa-file-csv"></i> <span data-i18n="btn_export">Export CSV</span>
+                </button>
+                <button id="btn-refresh" class="btn btn-secondary">
+                    <i class="fa-solid fa-arrows-rotate"></i> <span data-i18n="btn_sync">Sync Data</span>
+                </button>
+                <button id="btn-run-ai" class="btn btn-primary">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="btn_ai">Run AI Analysis</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Left Sidebar (AI Recommendation Card + Soil Target Card) -->
+            <div class="left-sidebar">
+                <!-- AI Recommendation Hero Card -->
+                <section class="ai-recommendation-card" id="ai-card">
+                    <div class="card-glow"></div>
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fa-solid fa-brain-circuit"></i>
+                            <h2 data-i18n="ai_title">AI Crop Recommendation</h2>
+                        </div>
+                        <div class="ai-header-badges">
+                            <button id="btn-reset-ai" class="btn-icon-reset hidden" title="Reset AI Analysis">
+                                <i class="fa-solid fa-rotate-left"></i> <span data-i18n="btn_reset_ai">Reset</span>
+                            </button>
+                            <span class="badge badge-model" id="model-badge">Groq Qwen 3.6 27B</span>
+                        </div>
+                    </div>
+
+                    <div class="recommendation-content" id="ai-content-body">
+                        <!-- Default state before trigger -->
+                        <div class="ai-placeholder">
+                            <div class="placeholder-icon">
+                                <i class="fa-solid fa-seedling"></i>
+                            </div>
+                            <h3 data-i18n="ai_ready_title">Ready for Real-Time Analysis</h3>
+                            <p data-i18n="ai_ready_desc">Click "Run AI Analysis" to process real-time NPK, soil temperature, and water level readings through Groq LLM.</p>
+                            <button class="btn btn-glow" onclick="document.getElementById('btn-run-ai').click()">
+                                <i class="fa-solid fa-sparkles"></i> <span data-i18n="ai_btn_analyze">Analyze Telemetry</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card-footer">
+                        <div class="footer-meta">
+                            <span id="last-updated-time"><i class="fa-regular fa-clock"></i> <span data-i18n="not_analyzed">Not analyzed yet</span></span>
+                            <span id="data-source-meta"><i class="fa-solid fa-microchip"></i> <span data-i18n="source_label">Source: ESP32 Hardware Telemetry</span></span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Soil Target Profile Card -->
+                <section class="soil-target-card" id="soil-target-panel">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fa-solid fa-crosshairs" style="color: var(--accent-gold);"></i>
+                            <h2 data-i18n="target_title">Soil Target Profile</h2>
+                        </div>
+                        <span class="badge badge-target" id="target-active-badge" data-i18n="target_badge_none">None Selected</span>
+                    </div>
+
+                    <div class="target-body">
+                        <p class="target-desc" data-i18n="target_desc">Select a target crop to overlay recommended optimal nutrient & climate baselines on your charts.</p>
+                        
+                        <div class="form-group margin-top">
+                            <label for="soil-target-select"><i class="fa-solid fa-seedling" style="color: var(--accent-green);"></i> <span data-i18n="label_select_target">Target Plant / Crop</span></label>
+                            <select id="soil-target-select" class="target-dropdown">
+                                <option value="none" data-i18n="opt_none">-- None (Live Telemetry Only) --</option>
+                                <option value="durian">🌳 Durian</option>
+                                <option value="cempedak">🍈 Cempedak</option>
+                                <option value="banana">🍌 Banana (Pisang)</option>
+                                <option value="paddy">🌾 Paddy / Rice (Padi)</option>
+                                <option value="mango">🥭 Mango (Mangga)</option>
+                                <option value="chili">🌶️ Chili (Cili)</option>
+                                <option value="pepper">🫑 Pepper (Lada)</option>
+                                <option value="tomato">🍅 Tomato</option>
+                                <option value="coffee">☕ Coffee (Kopi)</option>
+                            </select>
+                        </div>
+
+                        <div id="target-summary-box" class="target-summary-box hidden">
+                            <h4 data-i18n="target_baseline_values">Target Optimal Baselines:</h4>
+                            <div class="target-pills-grid">
+                                <span class="target-pill pill-n">N: <strong id="tgt-val-n">--</strong> mg/kg</span>
+                                <span class="target-pill pill-p">P: <strong id="tgt-val-p">--</strong> mg/kg</span>
+                                <span class="target-pill pill-k">K: <strong id="tgt-val-k">--</strong> mg/kg</span>
+                                <span class="target-pill pill-temp">Temp: <strong id="tgt-val-temp">--</strong> °C</span>
+                                <span class="target-pill pill-water">Water: <strong id="tgt-val-water">--</strong> %</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Middle Content Area (Telemetry Cards / Charts / Table / Custom Input) -->
+            <div class="middle-content">
+                <!-- 8-Zone Field Management Plot Map -->
+                <section class="plotmap-section hidden" id="plotmap-panel">
+                    <div class="section-title-wrapper">
+                        <h3><i class="fa-solid fa-map"></i> <span data-i18n="plotmap_title">Farm: 8-Zone Field Management Plot Map</span></h3>
+                        <p class="section-subtitle" data-i18n="plotmap_desc">Real-time localized telemetry across 8 agricultural zones.</p>
+                    </div>
+                    
+                    <div class="plotmap-grid">
+                        <!-- Plot 1 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/corn.jpg') }}');">
+                            <div class="plot-badge">P1: Corn</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm1-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm1-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm1-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm1-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm1-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 2 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/strawberry.jpg') }}');">
+                            <div class="plot-badge">P2: Strawberry</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm2-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm2-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm2-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm2-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm2-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 3 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/rambutan.jpg') }}');">
+                            <div class="plot-badge">P3: Rambutan</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm3-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm3-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm3-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm3-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm3-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 4 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/tomato.jpg') }}');">
+                            <div class="plot-badge">P4: Tomato</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm4-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm4-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm4-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm4-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm4-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 5 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/chili.jpg') }}');">
+                            <div class="plot-badge">P5: Chili</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm5-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm5-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm5-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm5-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm5-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 6 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/mango.jpg') }}');">
+                            <div class="plot-badge">P6: Mango</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm6-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm6-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm6-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm6-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm6-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 7 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/corn.jpg') }}');">
+                            <div class="plot-badge">P7: Banana</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm7-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm7-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm7-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm7-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm7-w">--</strong>%</span>
+                            </div>
+                        </div>
+                        <!-- Plot 8 -->
+                        <div class="plot-card" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('{{ url_for('static', filename='img/plots/corn.jpg') }}');">
+                            <div class="plot-badge">P8: Paddy</div>
+                            <div class="plot-metrics">
+                                <span class="pm-metric pm-n">N: <strong id="pm8-n">--</strong></span>
+                                <span class="pm-metric pm-p">P: <strong id="pm8-p">--</strong></span>
+                                <span class="pm-metric pm-k">K: <strong id="pm8-k">--</strong></span>
+                                <span class="pm-metric pm-temp"><i class="fa-solid fa-temperature-half"></i> <strong id="pm8-t">--</strong>°C</span>
+                                <span class="pm-metric pm-water"><i class="fa-solid fa-droplet"></i> <strong id="pm8-w">--</strong>%</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Custom Manual Input Panel (Hidden by default until Custom Mode tab selected) -->
+                <section class="custom-input-section hidden" id="custom-input-panel">
+                    <div class="section-title-wrapper">
+                        <h3><i class="fa-solid fa-pen-to-square"></i> <span data-i18n="custom_input_title">Custom Sensor Parameter Entry</span></h3>
+                        <p class="section-subtitle" data-i18n="custom_input_desc">Enter specific soil nutrient and weather metrics to get an instant tailored AI recommendation.</p>
+                    </div>
+
+                    <form id="custom-params-form" class="custom-form-grid">
+                        <div class="form-group">
+                            <label for="input-N"><i class="fa-solid fa-vial" style="color: #34d399;"></i> <span data-i18n="label_n">Nitrogen (N)</span> <small>(mg/kg)</small></label>
+                            <input type="number" id="input-N" min="0" max="500" step="1" value="204" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="input-P"><i class="fa-solid fa-flask" style="color: #fbbf24;"></i> <span data-i18n="label_p">Phosphorous (P)</span> <small>(mg/kg)</small></label>
+                            <input type="number" id="input-P" min="0" max="500" step="1" value="277" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="input-K"><i class="fa-solid fa-atom" style="color: #a78bfa;"></i> <span data-i18n="label_k">Potassium (K)</span> <small>(mg/kg)</small></label>
+                            <input type="number" id="input-K" min="0" max="500" step="1" value="41" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="input-temp"><i class="fa-solid fa-temperature-half" style="color: #f87171;"></i> <span data-i18n="label_temp">Soil Temperature</span> <small>(°C)</small></label>
+                            <input type="number" id="input-temp" min="0" max="60" step="0.1" value="27.5" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="input-water"><i class="fa-solid fa-droplet" style="color: #38bdf8;"></i> <span data-i18n="label_water">Water Level</span> <small>(%)</small></label>
+                            <input type="number" id="input-water" min="0" max="100" step="1" value="54" required>
+                        </div>
+
+                        <div class="form-group form-actions-group">
+                            <button type="submit" class="btn btn-primary btn-full-submit" id="btn-submit-custom">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="btn_submit_custom">Submit & Analyze with AI</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Metric Summary Cards Grid (Live Telemetry Tab) -->
+                <section class="metrics-section" id="metrics-panel">
+                    <div class="section-title-wrapper">
+                        <h3><i class="fa-solid fa-chart-simple"></i> <span data-i18n="telemetry_summary">Telemetry Summary (Real-Time Sensor Values)</span></h3>
+                    </div>
+
+                    <div class="metrics-grid">
+                        <!-- Nitrogen Card -->
+                        <div class="metric-card card-nitrogen">
+                            <div class="metric-icon"><i class="fa-solid fa-vial"></i></div>
+                            <div class="metric-info">
+                                <span class="metric-label" data-i18n="label_n">Nitrogen (N)</span>
+                                <div class="metric-value"><span id="avg-N">--</span> <small>mg/kg</small></div>
+                            </div>
+                            <div class="metric-bar"><div class="bar-fill" id="bar-N" style="width: 0%;"></div></div>
+                        </div>
+
+                        <!-- Phosphorous Card -->
+                        <div class="metric-card card-phosphorous">
+                            <div class="metric-icon"><i class="fa-solid fa-flask"></i></div>
+                            <div class="metric-info">
+                                <span class="metric-label" data-i18n="label_p">Phosphorous (P)</span>
+                                <div class="metric-value"><span id="avg-P">--</span> <small>mg/kg</small></div>
+                            </div>
+                            <div class="metric-bar"><div class="bar-fill" id="bar-P" style="width: 0%;"></div></div>
+                        </div>
+
+                        <!-- Potassium Card -->
+                        <div class="metric-card card-potassium">
+                            <div class="metric-icon"><i class="fa-solid fa-atom"></i></div>
+                            <div class="metric-info">
+                                <span class="metric-label" data-i18n="label_k">Potassium (K)</span>
+                                <div class="metric-value"><span id="avg-K">--</span> <small>mg/kg</small></div>
+                            </div>
+                            <div class="metric-bar"><div class="bar-fill" id="bar-K" style="width: 0%;"></div></div>
+                        </div>
+
+                        <!-- Soil Temperature Card -->
+                        <div class="metric-card card-temp">
+                            <div class="metric-icon"><i class="fa-solid fa-temperature-half"></i></div>
+                            <div class="metric-info">
+                                <span class="metric-label" data-i18n="label_temp">Soil Temperature</span>
+                                <div class="metric-value"><span id="avg-temperature">--</span> <small>°C</small></div>
+                            </div>
+                            <div class="metric-bar"><div class="bar-fill" id="bar-temperature" style="width: 0%;"></div></div>
+                        </div>
+
+                        <!-- Water Level Card -->
+                        <div class="metric-card card-humidity">
+                            <div class="metric-icon"><i class="fa-solid fa-droplet"></i></div>
+                            <div class="metric-info">
+                                <span class="metric-label" data-i18n="label_water">Water Level</span>
+                                <div class="metric-value"><span id="avg-water-level">--</span> <small>%</small></div>
+                            </div>
+                            <div class="metric-bar"><div class="bar-fill" id="bar-water-level" style="width: 0%;"></div></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Dedicated 5-Sensor Charts Section (Dedicated "Analytics & Trends" Tab) -->
+                <section class="charts-section hidden" id="charts-panel">
+                    <div class="section-title-wrapper">
+                        <h3><i class="fa-solid fa-chart-line"></i> <span data-i18n="charts_title">5-Sensor Visual Telemetry Analytics & Trends</span></h3>
+                        <p class="section-subtitle" data-i18n="charts_subtitle">Real-time individual sensor trend analysis auto-refreshing every 3 seconds (Dashed line = Selected Soil Target Baseline)</p>
+                    </div>
+                    <div class="charts-grid five-charts-grid">
+                        <!-- Nitrogen Chart -->
+                        <div class="chart-card card-nitrogen-border">
+                            <div class="chart-card-header">
+                                <h4><i class="fa-solid fa-vial" style="color: #34d399;"></i> <span data-i18n="chart_n_title">Nitrogen (N)</span> <small>(mg/kg)</small></h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-n"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Phosphorous Chart -->
+                        <div class="chart-card card-phosphorous-border">
+                            <div class="chart-card-header">
+                                <h4><i class="fa-solid fa-flask" style="color: #fbbf24;"></i> <span data-i18n="chart_p_title">Phosphorous (P)</span> <small>(mg/kg)</small></h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-p"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Potassium Chart -->
+                        <div class="chart-card card-potassium-border">
+                            <div class="chart-card-header">
+                                <h4><i class="fa-solid fa-atom" style="color: #a78bfa;"></i> <span data-i18n="chart_k_title">Potassium (K)</span> <small>(mg/kg)</small></h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-k"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Soil Temperature Chart -->
+                        <div class="chart-card card-temp-border">
+                            <div class="chart-card-header">
+                                <h4><i class="fa-solid fa-temperature-half" style="color: #f87171;"></i> <span data-i18n="chart_temp_title">Soil Temperature</span> <small>(°C)</small></h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-temp"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Water Level Chart -->
+                        <div class="chart-card card-water-border">
+                            <div class="chart-card-header">
+                                <h4><i class="fa-solid fa-droplet" style="color: #38bdf8;"></i> <span data-i18n="chart_water_title">Water Level</span> <small>(%)</small></h4>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="chart-water"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Table Container Section (Live Telemetry Tab) -->
+                <section class="table-section" id="table-panel">
+                    <div class="table-header-wrapper">
+                        <div>
+                            <h3><i class="fa-solid fa-microchip"></i> <span data-i18n="table_title">Real-Time ESP32 Sensor Readings</span></h3>
+                            <p class="table-subtext"><span data-i18n="table_subtext">Auto-refreshing every 3 seconds from ESP32 NodeMCU</span></p>
+                        </div>
+                        <div class="table-controls">
+                            <span class="record-counter" id="record-count-badge">0 Records</span>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table" id="telemetry-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>N <small data-i18n="th_n">(Nitrogen)</small></th>
+                                    <th>P <small data-i18n="th_p">(Phosphorous)</small></th>
+                                    <th>K <small data-i18n="th_k">(Potassium)</small></th>
+                                    <th data-i18n="th_temp">Soil Temperature (°C)</th>
+                                    <th data-i18n="th_water">Water Level (%)</th>
+                                    <th data-i18n="th_water_raw">Water Raw (ADC)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body">
+                                <tr>
+                                    <td colspan="7" class="loading-cell">
+                                        <i class="fa-solid fa-circle-notch fa-spin"></i> <span data-i18n="loading_text">Fetching real-time sensor readings...</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Sidebar (Research Team Card + Plant / Crop Description Card) -->
+            <div class="right-sidebar">
+                <!-- Research Team Card -->
+                <section class="project-team-card" id="project-team-panel">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fa-solid fa-users" style="color: var(--accent-cyan);"></i>
+                            <h2 data-i18n="team_title">Research Team</h2>
+                        </div>
+                        <span class="badge badge-team" data-i18n="team_badge">Makers USM</span>
+                    </div>
+
+                    <div class="team-body">
+                        <div class="team-member-item">
+                            <div class="member-role"><i class="fa-solid fa-user-tie" style="color: var(--accent-gold);"></i> <span data-i18n="role_leader">Project Leader</span></div>
+                            <div class="member-name">Dr. Azman</div>
+                        </div>
+
+                        <div class="team-member-item">
+                            <div class="member-role"><i class="fa-solid fa-laptop-code" style="color: var(--accent-cyan);"></i> <span data-i18n="role_developer">Dashboard (UI/UX) Developer</span></div>
+                            <div class="member-name">Muhammad Zulhafiz Zulhisham</div>
+                        </div>
+
+                        <div class="team-member-item">
+                            <div class="member-role"><i class="fa-solid fa-brain" style="color: var(--accent-purple);"></i> <span data-i18n="role_ai_engineer">AI Engineer</span></div>
+                            <div class="member-name">Zameer Ahmad</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Plant / Crop Description Card -->
+                <section class="crop-description-card" id="crop-description-panel">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fa-solid fa-book-open" style="color: var(--accent-gold);"></i>
+                            <h2 data-i18n="crop_desc_title">Plant / Crop Description</h2>
+                        </div>
+                        <span class="badge badge-target" id="crop-desc-badge">Durian</span>
+                    </div>
+
+                    <div class="crop-desc-body">
+                        <div class="crop-image-container" id="crop-img-box">
+                            <img src="{{ url_for('static', filename='img/crops/durian.svg') }}" alt="Crop Illustration" id="crop-desc-img">
+                        </div>
+
+                        <div class="crop-info-content">
+                            <h3 id="crop-desc-name">Durian (Durio zibethinus)</h3>
+                            <p id="crop-desc-text">
+                                Known as the King of Fruits, Durian requires deep, well-draining loamy soil rich in organic matter. High Potassium (150 mg/kg) is essential for fruit flesh development and sweetness.
+                            </p>
+
+                            <div class="crop-optimal-pills" id="crop-optimal-mini-pills">
+                                <span class="mini-pill pill-n">N: <strong id="mini-val-n">120</strong> mg/kg</span>
+                                <span class="mini-pill pill-p">P: <strong id="mini-val-p">50</strong> mg/kg</span>
+                                <span class="mini-pill pill-k">K: <strong id="mini-val-k">150</strong> mg/kg</span>
+                                <span class="mini-pill pill-temp">Temp: <strong id="mini-val-temp">27.0°C</strong></span>
+                                <span class="mini-pill pill-water">Water: <strong id="mini-val-water">60%</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Javascript -->
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}?v=2"></script>
+</body>
+</html>
